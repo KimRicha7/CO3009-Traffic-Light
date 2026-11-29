@@ -26,11 +26,22 @@ enum Phase {
     ALL_OFF
 };
 
+enum TuneField {
+    TUNE_RED = 0,
+    TUNE_GREEN,
+    TUNE_AMBER
+};
+
 extern uint8_t  g_mode;
 extern uint16_t g_red_s;
 extern uint16_t g_green_s;
 extern uint16_t g_amber_s;
 extern uint8_t  g_phase;
 extern uint16_t g_countdown_s;
+
+extern uint8_t  g_tune_field;
+extern uint16_t g_tune_red_s;
+extern uint16_t g_tune_green_s;
+extern uint16_t g_tune_amber_s;
 
 #endif /* INC_GLOBAL_H_ */
