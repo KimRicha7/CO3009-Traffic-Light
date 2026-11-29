@@ -56,18 +56,20 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-
+static void heartbeat(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+static void heartbeat(void)
+{
+  HAL_GPIO_TogglePin(LED_PA5_GPIO_Port, LED_PA5_Pin);
+}
 /* USER CODE END 0 */
 
 /**
@@ -101,13 +103,33 @@ int main(void)
   MX_I2C1_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  /* Ensure PB3 (D3 / JTDO / TRACESWO) and PB4 (D5 / NJTRST) are released to GPIO after I2C1 remap */
+  __HAL_RCC_AFIO_CLK_ENABLE();
+  DBGMCU->CR &= ~DBGMCU_CR_TRACE_IOEN;
+  __HAL_AFIO_REMAP_SWJ_NOJTAG();
 
+  /* Initialize drivers that require startup delays before the scheduler starts */
+  lcd_init();
+  dht20_init();
+
+  /* Initialize O(1) cooperative scheduler and register the 6 system tasks */
+  SCH_Init();
+  SCH_Add_Task(timerRun,        0,  1);   /* 10 ms: advance 8 software timers */
+  SCH_Add_Task(button_reading,  0,  1);   /* 10 ms: sample & debounce 4 buttons */
+  SCH_Add_Task(fsm_mode_run,    1,  1);   /* 10 ms: mode supervisor + active FSM */
+  SCH_Add_Task(display_refresh, 5,  25);  /* 250 ms: update 16x2 LCD */
+  SCH_Add_Task(dht20_trigger,   10, 200); /* 2000 ms: trigger DHT20 (+80ms one-shot read) */
+  SCH_Add_Task(heartbeat,       0,  50);  /* 500 ms: toggle LED_PA5 heartbeat */
+
+  /* Start 10 ms timer interrupt for SCH_Update() */
+  HAL_TIM_Base_Start_IT(&htim2);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+    SCH_Dispatch_Tasks();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -153,7 +175,13 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
-
+void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
+{
+  if (htim->Instance == TIM2)
+  {
+    SCH_Update();
+  }
+}
 /* USER CODE END 4 */
 
 /**
